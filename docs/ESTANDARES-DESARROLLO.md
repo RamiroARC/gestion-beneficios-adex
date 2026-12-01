@@ -192,7 +192,12 @@ Se dejan aquí para que el equipo decida si se incorporan.
 
 **Resueltas en `development`:** migraciones EF para SQL Server, clave JWT obligatoria fuera de desarrollo, envío SMTP real, multi-ambiente y scripts de despliegue.
 
-**Resuelta en `feature/carga-masiva-alumnos`:** vulnerabilidad de `System.Security.Cryptography.Pkcs` 9.0.11 (GHSA-846f-f764-76mx, alta, y GHSA-2fmv-rv2c-59x7, moderada), arrastrada por `Microsoft.Data.SqlClient`. Se fijó la versión `9.0.21` en `GestionBeneficios.Infrastructure.csproj`. Quitar el pin cuando el SqlClient resuelto ya incluya `Pkcs >= 9.0.21`.
+**Parcialmente resuelta en `feature/carga-masiva-alumnos`:** vulnerabilidad de `System.Security.Cryptography.Pkcs` (GHSA-846f-f764-76mx, alta, y GHSA-2fmv-rv2c-59x7, moderada), que el grafo de NuGet resolvía en 9.0.11 por `Microsoft.Data.SqlClient`.
+
+- Se fijó `9.0.21` en `GestionBeneficios.Infrastructure.csproj`. Eso corrige el grafo de compilación y la auditoría de NuGet (`dotnet list package --vulnerable` sale limpio).
+- **En ejecución la app no usa ese paquete:** el framework compartido `Microsoft.AspNetCore.App` trae su propio `System.Security.Cryptography.Pkcs.dll`, así que el paquete se excluye de `publish` y se carga la copia del runtime instalado.
+- **La corrección efectiva en el servidor** es mantener actualizado el **ASP.NET Core Hosting Bundle** con una versión de servicio publicada después del aviso (13 de octubre de 2026). Ver el checklist de `DESPLIEGUE-Y-CARD.md`.
+- Quitar el pin cuando el SqlClient resuelto ya traiga `Pkcs >= 9.0.21`.
 
 ---
 

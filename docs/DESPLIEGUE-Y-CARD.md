@@ -17,6 +17,7 @@
 - [ ] Configurar SMTP para `IEmailSender` (`Email__Provider=Smtp`, `Email__User`, `Email__Password`; en pruebas usar `Email__OverrideTo`)
 - [x] Provider SQL Server + migraciones formales (migraciones EF en `Infrastructure/Migrations`, script `database/preprod-schema.sql`)
 - [x] Clave JWT obligatoria fuera de Development (la API no arranca sin `Authentication__DevJwt__Key`)
+- [ ] ASP.NET Core Hosting Bundle .NET 10 en una versión de servicio posterior al 13/10/2026. La app usa el `System.Security.Cryptography.Pkcs.dll` del framework compartido (avisos GHSA-846f-f764-76mx y GHSA-2fmv-rv2c-59x7); el pin de NuGet no lo reemplaza en el servidor. Verificar con `dotnet --list-runtimes` en el servidor
 - [ ] CORS solo orígenes institucionales
 - [ ] Rate limiting en canjes/cargas si aplica
 - [ ] Retención de auditoría (política pendiente)
