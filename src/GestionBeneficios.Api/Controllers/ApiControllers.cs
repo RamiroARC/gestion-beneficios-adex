@@ -184,8 +184,20 @@ public class CanjesController(CanjeAppService service) : ControllerBase
 [ApiController]
 [Route("api/v1/cargas-masivas")]
 [Authorize(Roles = "Administrador,Operador")]
-public class CargasMasivasController(CargaMasivaAppService service) : ControllerBase
+public class CargasMasivasController(CargaMasivaAppService service, CargaAlumnosAppService alumnosService) : ControllerBase
 {
+    [HttpGet("alumnos/plantilla")]
+    public IActionResult PlantillaAlumnos() =>
+        File(CargaAlumnosAppService.GenerarPlantilla(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "plantilla-carga-alumnos.xlsx");
+
+    [HttpPost("alumnos")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<AlumnoCargaResultadoDto> UploadAlumnos(IFormFile file, CancellationToken ct)
+    {
+        await using var stream = file.OpenReadStream();
+        return await alumnosService.CargarAsync(stream, file.FileName, ct);
+    }
+
     [HttpGet("plantilla")]
     public IActionResult Plantilla()
     {

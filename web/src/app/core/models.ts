@@ -192,6 +192,26 @@ export interface CargaMasiva {
   creadoUtc: string;
 }
 
+export interface AlumnoCargaFila {
+  fila: number;
+  dni: string;
+  codigoAlumno: string;
+  nombreCompleto: string;
+  carrera?: string;
+  estado: 'Creado' | 'Existente' | 'Error';
+  mensaje?: string;
+}
+
+export interface AlumnoCargaResultado {
+  nombreArchivo: string;
+  total: number;
+  creados: number;
+  existentes: number;
+  errores: number;
+  mensaje: string;
+  filas: AlumnoCargaFila[];
+}
+
 export interface CargaDetalle {
   detalleId: number;
   numeroFila: number;

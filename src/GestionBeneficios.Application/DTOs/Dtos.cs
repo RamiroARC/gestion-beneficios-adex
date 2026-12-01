@@ -135,6 +135,10 @@ public record UpsertPlantillaRequest(string Codigo, string Asunto, string Cuerpo
 
 public record CorreoEnviadoDto(long CorreoId, string Destinatario, string Asunto, string Estado, int Intentos, DateTime CreadoUtc, DateTime? EnviadoUtc, string? Error);
 
+/// <summary>Resultado por fila de la carga masiva de alumnos. Estado: Creado, Existente o Error.</summary>
+public record AlumnoCargaFilaDto(int Fila, string Dni, string CodigoAlumno, string NombreCompleto, string? Carrera, string Estado, string? Mensaje);
+public record AlumnoCargaResultadoDto(string NombreArchivo, int Total, int Creados, int Existentes, int Errores, string Mensaje, IReadOnlyList<AlumnoCargaFilaDto> Filas);
+
 public record CargaMasivaDto(int CargaId, string NombreArchivo, string Usuario, string Estado, int TotalFilas, int FilasValidas, int FilasInvalidas, int FilasProcesadas, DateTime CreadoUtc);
 public record CargaDetalleDto(
     long DetalleId, int NumeroFila, bool EsValido, string? Errores, bool Procesado, string PayloadJson,

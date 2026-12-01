@@ -425,6 +425,7 @@ public static class DependencyInjection
         services.AddScoped<PuntosAppService>();
         services.AddScoped<DashboardAppService>();
         services.AddScoped<CargaMasivaAppService>();
+        services.AddScoped<CargaAlumnosAppService>();
         services.AddScoped<ComunicacionAppService>();
         services.AddScoped<AuditoriaAppService>();
         return services;

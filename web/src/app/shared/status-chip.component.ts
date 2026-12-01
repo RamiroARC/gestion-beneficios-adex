@@ -55,8 +55,8 @@ export class StatusChipComponent {
 
   toneClass = computed(() => {
     const s = (this.status() || '').toLowerCase();
-    if (['activo', 'vigente', 'enviado', 'procesado', 'valido', 'válido', 'canjeable'].some((x) => s.includes(x))) return 'tone-success';
-    if (['pendiente', 'previsualizacion', 'próx', 'prox'].some((x) => s.includes(x))) return 'tone-warning';
+    if (['activo', 'vigente', 'enviado', 'procesado', 'valido', 'válido', 'canjeable', 'creado'].some((x) => s.includes(x))) return 'tone-success';
+    if (['pendiente', 'previsualizacion', 'próx', 'prox', 'existente'].some((x) => s.includes(x))) return 'tone-warning';
     if (['inactivo', 'vencid', 'error', 'anulado', 'invalido', 'insuficiente'].some((x) => s.includes(x))) return 'tone-error';
     if (['consulta', 'info'].some((x) => s.includes(x))) return 'tone-info';
     return 'tone-neutral';

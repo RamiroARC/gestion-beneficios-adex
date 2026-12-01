@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import {
   Alumno,
+  AlumnoCargaResultado,
   AlumnoSyncEstado,
   AlumnoSyncPreview,
   AlumnoSyncResult,
@@ -177,6 +178,16 @@ export class ApiService {
 
   confirmarCarga(id: number) {
     return this.http.post<CargaMasiva>(`${this.base}/cargas-masivas/${id}/confirmar`, {});
+  }
+
+  uploadCargaAlumnos(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return this.http.post<AlumnoCargaResultado>(`${this.base}/cargas-masivas/alumnos`, form);
+  }
+
+  downloadPlantillaCargaAlumnos() {
+    return this.http.get(`${this.base}/cargas-masivas/alumnos/plantilla`, { responseType: 'blob' });
   }
 
   downloadPlantillaCarga() {
