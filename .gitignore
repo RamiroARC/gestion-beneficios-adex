@@ -26,3 +26,12 @@ publish/
 
 # Paquete de despliegue generado por deploy/Package-Deploy.ps1 (artefactos compilados)
 deploy-package/
+
+# Artefactos y respaldos locales de la carpeta deploy (Preparar-Actualizacion.ps1)
+deploy/publish/
+deploy/frontend/
+deploy/backups/
+deploy/cambios/
+deploy/logs/
+# Diagnosticos del servidor: pueden contener secretos (variables del App Pool)
+deploy/_diag*.txt

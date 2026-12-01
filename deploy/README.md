@@ -19,6 +19,37 @@ Automatiza el despliegue y las actualizaciones del sistema en un servidor Window
 | `Check-Prerequisites.ps1` | Servidor | ✅ | Antes de desplegar (solo lectura: valida el servidor) |
 | `Deploy-PreProduction.ps1` | Servidor | ✅ | **Primer despliegue** (configura IIS completo) |
 | `Update-PreProduction.ps1` | Servidor | ✅ | **Actualizaciones** (reemplaza artefactos, no toca IIS) |
+| `Preparar-Actualizacion.ps1` | Máquina de desarrollo | ❌ | Genera el paquete **incremental** de una actualización (solo lo que cambió) |
+
+## Actualización incremental (procedimiento habitual)
+
+Para publicar un cambio cuando el sitio **ya existe** en el servidor, se copia solo lo que cambió.
+`deploy\publish` y `deploy\frontend` guardan la versión que está hoy en el servidor y sirven de
+base de comparación.
+
+| Script | Dónde | Admin | Qué hace |
+|--------|-------|:-----:|----------|
+| `Preparar-Actualizacion.ps1` | Máquina de desarrollo | ❌ | Compila, compara con `deploy\publish` y `deploy\frontend`, respalda los artefactos previos en `deploy\backups\artefactos-previos_<fecha>.zip`, actualiza `deploy\` y deja en `deploy\cambios\<fecha>\` solo lo que hay que copiar, con un `LEEME.txt` |
+
+```powershell
+# 1. En tu PC, desde la raiz del repo (rama development actualizada)
+.\deploy\Preparar-Actualizacion.ps1 -SoloComparar   # ver que cambiaria, sin tocar nada
+.\deploy\Preparar-Actualizacion.ps1                 # generar deploy\cambios\<fecha>
+
+# 2. Copiar por escritorio remoto deploy\cambios\<fecha>\ al servidor (C:\deploy):
+#      publish\   -> sobre C:\deploy\publish  (solo los archivos que cambiaron)
+#      frontend\  -> reemplazar todo C:\deploy\frontend
+# 3. En el servidor, PowerShell como Administrador:
+cd C:\deploy
+.\Update-PreProduction.ps1 -PublishSource ".\publish" -FrontendSource ".\frontend" -WhatIf
+.\Update-PreProduction.ps1 -PublishSource ".\publish" -FrontendSource ".\frontend"
+```
+
+> El frontend se copia completo (≈1.5 MB) porque Angular cambia los nombres de los chunks en
+> cada build. En el backend normalmente solo cambian las DLL de la aplicación.
+>
+> Si el build falla con `unable to verify the first certificate` (proxy corporativo), el script
+> ya usa `NODE_OPTIONS=--use-system-ca`.
 
 ## Ciclo de trabajo tras hacer cambios de código
 
