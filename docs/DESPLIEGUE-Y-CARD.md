@@ -14,8 +14,9 @@
 - [ ] Reemplazar Dev JWT por Login Centros Académico
 - [ ] Configurar CRM de Empresas en producción (`CodUser`, `UseMock: false`, `BaseUrl`, `PageSize`) — ver [CRM-EMPRESAS.md §5](CRM-EMPRESAS.md#5-configuración)
 - [ ] Configurar CRM de Alumnos (`CrmAlumnos:UseMock: false`; auth vía `CrmEmpresas:CodUser`) — ver [CRM-ALUMNOS.md §5](CRM-ALUMNOS.md#5-configuración)
-- [ ] Configurar SMTP / Graph para `IEmailSender`
-- [ ] Provider SQL Server + migraciones formales
+- [ ] Configurar SMTP para `IEmailSender` (`Email__Provider=Smtp`, `Email__User`, `Email__Password`; en pruebas usar `Email__OverrideTo`)
+- [x] Provider SQL Server + migraciones formales (migraciones EF en `Infrastructure/Migrations`, script `database/preprod-schema.sql`)
+- [x] Clave JWT obligatoria fuera de Development (la API no arranca sin `Authentication__DevJwt__Key`)
 - [ ] CORS solo orígenes institucionales
 - [ ] Rate limiting en canjes/cargas si aplica
 - [ ] Retención de auditoría (política pendiente)
@@ -162,6 +163,8 @@ Consideraciones:
 Procedimiento paso a paso. Los pasos 1–2 se ejecutan en la máquina de build; los pasos 3+ en el
 servidor Windows.
 
+> **Nota sobre HTTP/HTTPS:** el servidor actual (`10.31.1.222`) publica la app en **HTTP con puerto dedicado 9020** y el TLS lo resuelve el proxy de borde institucional (`-UseHttp -HttpPort 9020`, `HealthUrl http://localhost:9020/api/health`). Las referencias a HTTPS/443 de este documento aplican solo a servidores que terminen TLS en IIS. Ver [`deploy/README.md`](../deploy/README.md).
+
 ### Datos del ambiente
 
 | Elemento | Valor |
@@ -217,7 +220,7 @@ Authentication__DevJwt__Key   = <clave-segura-de-preproduccion>
 ### 6. Arrancar y verificar
 
 - Iniciar el sitio en IIS (o hacer el primer request).
-- Verificar health: `https://<servidor>/api/health`.
+- Verificar health: `http://localhost:9020/api/health` en el servidor (o `https://<servidor>/api/health` si TLS termina en IIS).
 - Revisar logs de arranque. El fix de tolerancia CRM asegura que, aunque la sincronización
   inicial del CRM falle, la API arranca igual (queda un warning en el log).
 

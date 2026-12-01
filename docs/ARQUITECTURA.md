@@ -2,7 +2,9 @@
 
 Documento de referencia técnica del monorepo **gestion-beneficios-adex**: organización de carpetas, capas backend, inyección de dependencias, acceso a datos y frontend Angular.
 
-**Stack:** Angular 22 · .NET 10 · EF Core · SQLite (dev) / SQL Server (prod)
+**Stack:** Angular 22 · .NET 10 · EF Core · SQLite (Development) / SQL Server (PreProduction y producción)
+
+**Ambientes:** `Development` (local, SQLite) y `PreProduction` (IIS en Windows Server, SQL Server). Ver [§9](#9-ambientes-y-despliegue).
 
 ---
 
@@ -81,17 +83,20 @@ Responsabilidad: exponer HTTP, autenticación, CORS, pipeline de middleware.
 
 | Archivo | Rol |
 |---------|-----|
-| `Program.cs` | Bootstrap: controllers, JWT, CORS, `AddApplication()`, `AddInfrastructure()`, seed |
+| `Program.cs` | Bootstrap: controllers, JWT (clave obligatoria fuera de Development), CORS, `AddApplication()`, `AddInfrastructure()`, seed, **servir el SPA** (`UseStaticFiles` + fallback a `index.html`) |
 | `Controllers/ApiControllers.cs` | Todos los controllers REST (un solo archivo) |
 | `ExceptionMiddleware.cs` | Excepciones globales → JSON |
-| `appsettings.json` | SQLite, JWT dev, CORS, intervalo de jobs |
-| `appsettings.SqlServer.json` | Perfil SQL Server |
+| `appsettings.json` | Base: SQLite, JWT dev, CORS, jobs, Email, CRM (mock) |
+| `appsettings.PreProduction.json` | Ambiente PreProduction: SQL Server, CRM real, sin secretos (placeholders) |
+| `appsettings.SqlServer.json` | Perfil SQL Server de ejemplo |
 
 **Pipeline HTTP:**
 
 ```
-ExceptionMiddleware → CORS ("spa") → Authentication → Authorization → Controllers
+ExceptionMiddleware → StaticFiles (SPA) → CORS ("spa") → Authentication → Authorization → Controllers → Fallback SPA
 ```
+
+Las rutas `/api/...` inexistentes devuelven 404; el resto cae a `index.html` (rutas del router de Angular).
 
 ### 2.2 Capa de aplicación — `GestionBeneficios.Application`
 
@@ -103,7 +108,9 @@ Responsabilidad: orquestar casos de uso, mapear entidades ↔ DTOs, definir cont
 | `DTOs/Dtos.cs` | Records de request/response, `PagedResult<T>` |
 | `Services/CoreServices.cs` | `EmpresaAppService`, `AlumnoAppService`, `ContratacionAppService` |
 | `Services/CanjeBeneficioServices.cs` | `BeneficioAppService`, `CanjeAppService`, `PuntosAppService`, `DashboardAppService` |
-| `Services/CargaComunicacionServices.cs` | `CargaMasivaAppService`, `ComunicacionAppService`, `AuditoriaAppService`, `AddApplication()` |
+| `Services/CargaComunicacionServices.cs` | `CargaMasivaAppService` (migración de contrataciones), `ComunicacionAppService`, `AuditoriaAppService`, `AddApplication()` |
+| `Services/CargaAlumnosServices.cs` | `CargaAlumnosAppService`: carga masiva solo de alumnos (informa los existentes) |
+| `Services/PlantillaRender.cs` | Render central de plantillas de correo (tags `{Empresa}`, `{Puntos}`, …) |
 
 Los **App Services** son clases concretas (sin interfaz propia) inyectadas directamente en los controllers.
 
@@ -124,6 +131,8 @@ Responsabilidad: persistencia EF Core, implementación de DAOs, integraciones ex
 | Archivo | Contenido |
 |---------|-----------|
 | `DependencyInjection.cs` | `AddInfrastructure()`, `SeedAsync()`, `LoggingEmailSender`, `HttpCurrentUser`, `VencimientoBackgroundService` |
+| `Email/SmtpEmailSender.cs`, `Email/EmailOptions.cs` | Envío SMTP real (`Email:Provider = Smtp`) |
+| `Migrations/` | Migraciones EF Core (dialecto SQL Server) |
 | `Persistence/BeneficiosDbContext.cs` | DbContext EF, mapeo fluent de tablas |
 | `Persistence/Daos.cs` | Implementaciones `*Dao` + `EfUnitOfWork` |
 | `Crm/MockCrmEmpresasClient.cs` | Stub del CRM de Empresas (desarrollo) |
@@ -171,7 +180,8 @@ Todos los App Services se registran como **Scoped**:
 | `CanjeAppService` | Canjes |
 | `PuntosAppService` | Ledger, vencimientos |
 | `DashboardAppService` | KPIs y overview |
-| `CargaMasivaAppService` | Cargas Excel |
+| `CargaMasivaAppService` | Cargas Excel de contrataciones (migración) |
+| `CargaAlumnosAppService` | Carga Excel solo de alumnos |
 | `ComunicacionAppService` | Plantillas y correos |
 | `AuditoriaAppService` | Auditoría |
 
@@ -195,15 +205,15 @@ Ubicación: `Infrastructure/DependencyInjection.cs`
 | `AuditoriaDao` | `IAuditoriaDao` | Scoped |
 | `ConfiguracionDao` | `IConfiguracionDao` | Scoped |
 | `MockCrmEmpresasClient` / `CrmEmpresasHttpClient` | `ICrmEmpresasClient` | **Singleton** / **HttpClient** |
-| `LoggingEmailSender` | `IEmailSender` | **Singleton** |
+| `LoggingEmailSender` / `SmtpEmailSender` (según `Email:Provider`) | `IEmailSender` | **Singleton** |
 | `HttpCurrentUser` | `ICurrentUser` | Scoped |
-| `VencimientoBackgroundService` | — | **HostedService** |
+| `VencimientoBackgroundService` | — | **HostedService** (vencimientos, avisos de puntos por vencer y cola de correos) |
 
 **DbContext:** SQLite por defecto; SQL Server si `Database:Provider = "SqlServer"`.
 
 ### 3.3 Api — `Program.cs`
 
-- **JWT Bearer** (`Authentication:DevJwt:Key/Issuer/Audience`)
+- **JWT Bearer** (`Authentication:DevJwt:Key/Issuer/Audience`). Fuera de `Development` la clave es **obligatoria**: sin `Authentication__DevJwt__Key` la API no arranca
 - **CORS** policy `"spa"` → orígenes en `Cors:Origins` (default `http://localhost:4200`)
 - Controllers sin registro explícito (convención ASP.NET Core)
 
@@ -260,9 +270,9 @@ var items = await query
 | ORM | Entity Framework Core 10 |
 | Dev | SQLite (`gestion-beneficios.db`) |
 | Prod | SQL Server (`appsettings.SqlServer.json`) |
-| Migraciones | No — schema vía `EnsureCreatedAsync()` en `SeedAsync()` |
-| Seed | Plantillas de correo, beneficios de ejemplo, sync CRM inicial |
-| Job | `VencimientoBackgroundService` cada `Jobs:IntervalMinutes` (default 15 min) |
+| Migraciones | **SQL Server (PreProduction):** migraciones EF Core (`Migrations/`), aplicadas con `MigrateAsync()` al arrancar o con `database/preprod-schema.sql`. **SQLite (Development):** `EnsureCreatedAsync()` |
+| Seed | Plantillas de correo, beneficios de ejemplo, configuración y sync CRM inicial (tolerante a fallos: si el CRM no responde, la API arranca igual) |
+| Job | `VencimientoBackgroundService` cada `Jobs:IntervalMinutes` (default 15 min): vencimientos, avisos por vencer y envío de correos pendientes |
 
 **Tablas principales:** EmpresaAsociada, Alumno, Contratacion, PuntoLote, PuntoMovimiento, Beneficio, Canje, PlantillaCorreo, CorreoEnviado, CargaMasiva, CargaMasivaDetalle, Auditoria, ConfiguracionSistema.
 
@@ -319,7 +329,7 @@ Todos los controllers están en `ApiControllers.cs`. Base: `api/v1/`. Autenticac
 | `PuntosController` | `api/v1/puntos` | GET resumen/{id}, GET movimientos, POST procesar-vencimientos | Admin |
 | `BeneficiosController` | `api/v1/beneficios` | GET, POST, PUT/{id} | GestionBeneficios, Admin |
 | `CanjesController` | `api/v1/canjes` | GET, POST | Admin, Operador |
-| `CargasMasivasController` | `api/v1/cargas-masivas` | plantilla, POST, GET/{id}, confirmar, errores | Admin, Operador |
+| `CargasMasivasController` | `api/v1/cargas-masivas` | plantilla, POST, GET/{id}, confirmar, errores; **alumnos**: `GET alumnos/plantilla`, `POST alumnos` | Admin, Operador |
 | `PlantillasController` | `api/v1/plantillas-correo` | GET, POST, PUT/{id} | Admin |
 | `CorreosController` | `api/v1/correos-enviados` | GET | Admin |
 | `AuditoriaController` | `api/v1/auditoria` | GET | Admin |
@@ -401,7 +411,7 @@ Guards: `authGuard` (shell) + `roleGuard` (por ruta, lee `route.data.roles`).
 | Puntos (ledger) | `GET /empresas`, `GET /puntos/resumen/{id}`, `GET /puntos/movimientos` |
 | Beneficios | `GET/POST/PUT /beneficios` |
 | Canjes | `GET/POST /canjes` |
-| Cargas | `GET/POST /cargas-masivas/*` |
+| Cargas (2 secciones: migración y alumnos) | `GET/POST /cargas-masivas/*`, `GET/POST /cargas-masivas/alumnos*` |
 | Comunicaciones | `GET /plantillas-correo`, `GET /correos-enviados` |
 | Auditoría | `GET /auditoria` |
 
@@ -419,7 +429,7 @@ Guards: `authGuard` (shell) + `roleGuard` (por ruta, lee `route.data.roles`).
 |-------------|----------------------|--------|
 | Auth | `POST /api/v1/auth/dev-token` — JWT HS256 24h | Login Centros Académico |
 | CRM | `MockCrmEmpresasClient` / `CrmEmpresasHttpClient` (empresas); `MockCrmAlumnosClient` / `CrmAlumnosHttpClient` (alumnos) | API ADEX — ver [CRM-EMPRESAS.md](CRM-EMPRESAS.md), [CRM-ALUMNOS.md](CRM-ALUMNOS.md) |
-| Email | `LoggingEmailSender` (log only) | SMTP / servicio institucional |
+| Email | `LoggingEmailSender` (solo log, por defecto) o `SmtpEmailSender` con `Email:Provider = Smtp`; `Email__OverrideTo` redirige todo a un buzón de prueba | SMTP institucional |
 
 **Roles JWT:** `Administrador`, `Operador`, `Consulta`, `GestionBeneficios`.
 
@@ -434,7 +444,35 @@ Ver también: [FASE0-DECISIONES-STUB.md](FASE0-DECISIONES-STUB.md)
 
 ---
 
-## 9. Tests
+## 9. Ambientes y despliegue
+
+La selección de base de datos y de configuración es **automática por ambiente** (`ASPNETCORE_ENVIRONMENT`); no se modifica código para desplegar.
+
+| Ambiente | Config efectiva | Base de datos | Frontend |
+|----------|-----------------|---------------|----------|
+| Development | `appsettings.json` + `appsettings.Development.json` | SQLite (`gestion-beneficios.db`) | `ng serve` :4200 (`environment.ts`) |
+| PreProduction | `appsettings.json` + `appsettings.PreProduction.json` | SQL Server 2022 (migraciones EF) | Compilado (`build:preproduction`) y servido por la propia API desde `wwwroot` |
+
+```mermaid
+flowchart LR
+  Dev[Máquina de desarrollo] -->|Package-Deploy.ps1| Pkg[deploy-package]
+  Pkg -->|copia manual| Srv[Servidor IIS]
+  Srv -->|Update-PreProduction.ps1| Site[Sitio IIS + App Pool]
+  Site --> API[API .NET + SPA wwwroot]
+  API --> SQL[(SQL Server)]
+  API --> CRM[CRM ADEX]
+```
+
+- **Scripts** (`deploy/`): `Package-Deploy.ps1` (genera el paquete), `Check-Prerequisites.ps1`, `Deploy-PreProduction.ps1` (primer despliegue), `Update-PreProduction.ps1` (actualización con respaldo y verificación de `/api/health`).
+- **Secretos** solo por variables de entorno del Application Pool: `ConnectionStrings__Beneficios`, `Authentication__DevJwt__Key`, `Email__User`, `Email__Password`. Nunca en el repositorio.
+- **Mismo origen:** la SPA y la API se sirven desde el mismo sitio, por lo que CORS no se usa.
+- **Esquema:** una actualización con migración nueva se aplica sola al arrancar (`MigrateAsync`).
+
+Detalle operativo: [DESPLIEGUE-Y-CARD.md](DESPLIEGUE-Y-CARD.md) y [../deploy/README.md](../deploy/README.md).
+
+---
+
+## 10. Tests
 
 | Proyecto | Enfoque |
 |----------|---------|
@@ -447,7 +485,7 @@ dotnet test
 
 ---
 
-## 10. Referencias
+## 11. Referencias
 
 | Documento | Contenido |
 |-----------|-----------|

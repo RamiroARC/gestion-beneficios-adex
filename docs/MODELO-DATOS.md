@@ -20,8 +20,8 @@ Este documento describe las **14 tablas** del sistema, sus relaciones, índices,
 | Entidades | `src/GestionBeneficios.Domain/Entities/Entities.cs` |
 | Mapeo EF | `src/GestionBeneficios.Infrastructure/Persistence/BeneficiosDbContext.cs` |
 | Dev | SQLite (`gestion-beneficios.db`) |
-| Prod | SQL Server (`appsettings.SqlServer.json`) |
-| Migraciones | **No** — el schema se crea con `EnsureCreatedAsync()` en `SeedAsync()` |
+| PreProduction / Prod | SQL Server (`appsettings.PreProduction.json`) |
+| Migraciones | **SQL Server:** sí. Migraciones EF Core en `Infrastructure/Migrations/` (`InitialCreate`), aplicadas con `MigrateAsync()` al arrancar o con el script idempotente `database/preprod-schema.sql`. Agrega la tabla `__EFMigrationsHistory`. **SQLite (Development):** `EnsureCreatedAsync()`, sin migraciones |
 | Seed inicial | Plantillas de correo, beneficios de ejemplo, sync CRM |
 
 ### Nota sobre relaciones EF

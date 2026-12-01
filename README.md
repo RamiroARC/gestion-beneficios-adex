@@ -166,7 +166,8 @@ Importar [postman/GestionBeneficios.postman_collection.json](postman/GestionBene
 | [docs/ARQUITECTURA-Gestion-Beneficios-ADEX.docx](docs/ARQUITECTURA-Gestion-Beneficios-ADEX.docx) | Misma arquitectura en formato Word |
 | [docs/FASE0-DECISIONES-STUB.md](docs/FASE0-DECISIONES-STUB.md) | Stubs auth, CRM, puntos |
 | [docs/DESPLIEGUE-Y-CARD.md](docs/DESPLIEGUE-Y-CARD.md) | Despliegue institucional |
-| [docs/CARGA-MASIVA-EXCEL.md](docs/CARGA-MASIVA-EXCEL.md) | Formato Excel cargas |
+| [docs/CARGA-MASIVA-EXCEL.md](docs/CARGA-MASIVA-EXCEL.md) | Formato Excel cargas: migración de contrataciones y carga de alumnos |
+| [docs/ESTANDARES-DESARROLLO.md](docs/ESTANDARES-DESARROLLO.md) | Estándares de desarrollo aplicados y brechas conocidas |
 | [docs/CRM-EMPRESAS.md](docs/CRM-EMPRESAS.md) | Integración CRM de Empresas: API ADEX, sync, mapeo, config |
 | [docs/CRM-ALUMNOS.md](docs/CRM-ALUMNOS.md) | Integración CRM de Alumnos: sync on-demand por DNI/código |
 
