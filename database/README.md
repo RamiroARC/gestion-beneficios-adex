@@ -5,11 +5,11 @@ ambiente de **PreProducción**.
 
 ## `preprod-schema.sql`
 
-Script **idempotente** generado por EF Core a partir de la migración `InitialCreate`.
+Script **idempotente** generado por EF Core a partir de las migraciones `InitialCreate` y `AgregarClavesForaneas`.
 
 - Se puede ejecutar **múltiples veces sin error**: cada objeto se crea solo si no existe
   (verifica la tabla `__EFMigrationsHistory` antes de aplicar la migración).
-- Crea las 14 tablas del sistema con sus índices únicos y compuestos.
+- Crea las 14 tablas del sistema con sus índices únicos y compuestos, y las 13 claves foráneas.
 - Usa tipos nativos de SQL Server: `nvarchar`, `datetime2`, `decimal(18,2)`, `bit`, `bigint`, `date`, `IDENTITY`.
 
 ### Cómo aplicarlo (opción recomendada para el DBA)
@@ -33,7 +33,37 @@ $env:ConnectionStrings__Beneficios = "Server=10.31.1.220;Database=BD_SISTEMA_GES
 dotnet ef database update --project src\GestionBeneficios.Infrastructure --startup-project src\GestionBeneficios.Api
 ```
 
+## `verificar-huerfanos.sql` — ejecutar ANTES de desplegar `AgregarClavesForaneas`
+
+La migración `20261207150107_AgregarClavesForaneas` crea 6 claves foráneas nuevas y quita el borrado en
+cascada de las existentes. Si la base tiene registros que apuntan a padres inexistentes ("huérfanos"),
+no se puede crear la FK y **la API no arranca** (aplica la migración al iniciar).
+
+1. Conectarse con SSMS a `BD_SISTEMA_GESTION_BENEFICIOS_EMPRESAS`.
+2. Ejecutar `verificar-huerfanos.sql`. Es **solo lectura**.
+3. Debe devolver `TotalHuerfanos = 0` en las 6 filas.
+   - **Todo en 0:** se puede desplegar.
+   - **Alguna fila > 0:** **no desplegar**. Ejecutar la consulta de detalle de esa relación (al final del
+     script, comentada) y enviar el resultado a desarrollo para decidir cómo corregir esos registros.
+
+Si la migración falla igual al arrancar, EF la revierte completa (se ejecuta en una transacción) y basta con
+restaurar el respaldo de binarios que crea `Update-PreProduction.ps1`.
+
+## `GestionBeneficios-script-completo.sql` — entregable para el cliente
+
+Script T-SQL de creación completa de la base (tablas, PK, FK, índices y datos iniciales), sin la tabla
+interna `__EFMigrationsHistory`. Pensado para una **base vacía**. Ver su cabecera.
+
 ## Regenerar el script
+
+`dotnet-ef` está fijado como herramienta local (`dotnet-tools.json`): ejecutar `dotnet tool restore` una vez.
+Los comandos deben correr con el **proveedor SQL Server**; con el valor por defecto (SQLite) EF genera
+tipos SQLite y la migración queda inservible:
+
+```powershell
+$env:Database__Provider = "SqlServer"
+$env:ConnectionStrings__Beneficios = "Server=(localdb)\nodb;Database=Diseno;Trusted_Connection=True"  # no se conecta
+```
 
 Si el modelo cambia y se añade una nueva migración, regenerar el script idempotente:
 

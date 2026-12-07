@@ -493,3 +493,190 @@ END;
 COMMIT;
 GO
 
+BEGIN TRANSACTION;
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Canje] DROP CONSTRAINT [FK_Canje_Beneficio_BeneficioId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Canje] DROP CONSTRAINT [FK_Canje_EmpresaAsociada_EmpresaId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Contratacion] DROP CONSTRAINT [FK_Contratacion_Alumno_AlumnoId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Contratacion] DROP CONSTRAINT [FK_Contratacion_EmpresaAsociada_EmpresaId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoMovimiento] DROP CONSTRAINT [FK_PuntoMovimiento_EmpresaAsociada_EmpresaAsociadaEmpresaId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    DROP INDEX [IX_PuntoMovimiento_EmpresaAsociadaEmpresaId] ON [PuntoMovimiento];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    DECLARE @var nvarchar(max);
+    SELECT @var = QUOTENAME([d].[name])
+    FROM [sys].[default_constraints] [d]
+    INNER JOIN [sys].[columns] [c] ON [d].[parent_column_id] = [c].[column_id] AND [d].[parent_object_id] = [c].[object_id]
+    WHERE ([d].[parent_object_id] = OBJECT_ID(N'[PuntoMovimiento]') AND [c].[name] = N'EmpresaAsociadaEmpresaId');
+    IF @var IS NOT NULL EXEC(N'ALTER TABLE [PuntoMovimiento] DROP CONSTRAINT ' + @var + ';');
+    ALTER TABLE [PuntoMovimiento] DROP COLUMN [EmpresaAsociadaEmpresaId];
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    CREATE INDEX [IX_PuntoMovimiento_CanjeId] ON [PuntoMovimiento] ([CanjeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    CREATE INDEX [IX_PuntoMovimiento_LoteId] ON [PuntoMovimiento] ([LoteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    CREATE INDEX [IX_PuntoLote_ContratacionId] ON [PuntoLote] ([ContratacionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    CREATE INDEX [IX_CorreoEnviado_PlantillaId] ON [CorreoEnviado] ([PlantillaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Canje] ADD CONSTRAINT [FK_Canje_Beneficio_BeneficioId] FOREIGN KEY ([BeneficioId]) REFERENCES [Beneficio] ([BeneficioId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Canje] ADD CONSTRAINT [FK_Canje_EmpresaAsociada_EmpresaId] FOREIGN KEY ([EmpresaId]) REFERENCES [EmpresaAsociada] ([EmpresaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Contratacion] ADD CONSTRAINT [FK_Contratacion_Alumno_AlumnoId] FOREIGN KEY ([AlumnoId]) REFERENCES [Alumno] ([AlumnoId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [Contratacion] ADD CONSTRAINT [FK_Contratacion_EmpresaAsociada_EmpresaId] FOREIGN KEY ([EmpresaId]) REFERENCES [EmpresaAsociada] ([EmpresaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [CorreoEnviado] ADD CONSTRAINT [FK_CorreoEnviado_PlantillaCorreo_PlantillaId] FOREIGN KEY ([PlantillaId]) REFERENCES [PlantillaCorreo] ([PlantillaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoLote] ADD CONSTRAINT [FK_PuntoLote_Contratacion_ContratacionId] FOREIGN KEY ([ContratacionId]) REFERENCES [Contratacion] ([ContratacionId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoLote] ADD CONSTRAINT [FK_PuntoLote_EmpresaAsociada_EmpresaId] FOREIGN KEY ([EmpresaId]) REFERENCES [EmpresaAsociada] ([EmpresaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoMovimiento] ADD CONSTRAINT [FK_PuntoMovimiento_Canje_CanjeId] FOREIGN KEY ([CanjeId]) REFERENCES [Canje] ([CanjeId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoMovimiento] ADD CONSTRAINT [FK_PuntoMovimiento_EmpresaAsociada_EmpresaId] FOREIGN KEY ([EmpresaId]) REFERENCES [EmpresaAsociada] ([EmpresaId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    ALTER TABLE [PuntoMovimiento] ADD CONSTRAINT [FK_PuntoMovimiento_PuntoLote_LoteId] FOREIGN KEY ([LoteId]) REFERENCES [PuntoLote] ([LoteId]);
+END;
+
+IF NOT EXISTS (
+    SELECT * FROM [__EFMigrationsHistory]
+    WHERE [MigrationId] = N'20261207150107_AgregarClavesForaneas'
+)
+BEGIN
+    INSERT INTO [__EFMigrationsHistory] ([MigrationId], [ProductVersion])
+    VALUES (N'20261207150107_AgregarClavesForaneas', N'10.0.11');
+END;
+
+COMMIT;
+GO
+
