@@ -30,16 +30,23 @@
 .PARAMETER SoloComparar
     Compila y muestra las diferencias, pero NO modifica deploy\ (sin respaldo, sin sincronizar).
 
+.PARAMETER VerificacionSql
+    Ruta (relativa a la raiz del repo) de un script SQL de solo lectura que el DBA debe ejecutar
+    ANTES del despliegue (por ejemplo, cuando la version incluye una migracion con claves foraneas).
+    Se copia al paquete y se agrega como paso 0 del LEEME.
+
 .EXAMPLE
     .\deploy\Preparar-Actualizacion.ps1
     .\deploy\Preparar-Actualizacion.ps1 -SoloComparar
+    .\deploy\Preparar-Actualizacion.ps1 -VerificacionSql database\verificar-huerfanos.sql
 #>
 
 [CmdletBinding()]
 param(
     [string] $RepoRoot,
     [string] $DeployDir,
-    [switch] $SoloComparar
+    [switch] $SoloComparar,
+    [string] $VerificacionSql
 )
 
 $ErrorActionPreference = "Stop"
@@ -195,10 +202,28 @@ $eliminarTxt = "(ninguno)"
 if ($pub.Eliminar.Count -gt 0) { $eliminarTxt = ($pub.Eliminar | Sort-Object) -join "`r`n  " }
 $copiarTxt = ((@($pub.Nuevos) + @($pub.Modificados)) | Sort-Object) -join "`r`n  "
 
+$paso0 = ""
+if ($VerificacionSql) {
+    $sqlOrigen = Join-Path $RepoRoot $VerificacionSql
+    if (-not (Test-Path $sqlOrigen)) { throw "No se encontro el script de verificacion: $sqlOrigen" }
+    $sqlNombre = Split-Path -Leaf $sqlOrigen
+    Copy-Item $sqlOrigen (Join-Path $cambios $sqlNombre) -Force
+    $paso0 = @"
+0) ANTES DE TODO: VERIFICACION EN LA BASE DE DATOS (DBA, solo lectura)
+   Esta version incluye una migracion de base de datos que la API aplica sola al arrancar.
+   a. Abrir $sqlNombre (incluido en este paquete) en SSMS, sobre la base de PreProduccion.
+   b. Ejecutarlo. Debe devolver TotalHuerfanos = 0 en TODAS las filas.
+   c. Si alguna fila es mayor que 0: NO DESPLEGAR. Enviar el resultado a desarrollo.
+   d. Recomendado: respaldo (BACKUP DATABASE) de la base antes de continuar.
+
+"@
+}
+
 $leeme = @"
 ACTUALIZACION A PREPRODUCCION - generada $stamp
 ================================================
 
+$paso0
 1) COPIAR AL SERVIDOR (escritorio remoto), a la carpeta C:\deploy
    a. publish\   -> copiar SOBRE C:\deploy\publish  (reemplazar los archivos existentes).
                     Solo contiene los archivos que cambiaron:

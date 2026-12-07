@@ -35,6 +35,8 @@ base de comparación.
 # 1. En tu PC, desde la raiz del repo (rama development actualizada)
 .\deploy\Preparar-Actualizacion.ps1 -SoloComparar   # ver que cambiaria, sin tocar nada
 .\deploy\Preparar-Actualizacion.ps1                 # generar deploy\cambios\<fecha>
+# Si la version trae una migracion con claves foraneas, incluir la verificacion previa del DBA:
+.\deploy\Preparar-Actualizacion.ps1 -VerificacionSql database\verificar-huerfanos.sql
 
 # 2. Copiar por escritorio remoto deploy\cambios\<fecha>\ al servidor (C:\deploy):
 #      publish\   -> sobre C:\deploy\publish  (solo los archivos que cambiaron)
