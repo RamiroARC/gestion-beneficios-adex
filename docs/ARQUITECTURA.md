@@ -132,7 +132,7 @@ Responsabilidad: persistencia EF Core, implementación de DAOs, integraciones ex
 |---------|-----------|
 | `DependencyInjection.cs` | `AddInfrastructure()`, `SeedAsync()`, `LoggingEmailSender`, `HttpCurrentUser`, `VencimientoBackgroundService` |
 | `Email/SmtpEmailSender.cs`, `Email/EmailOptions.cs` | Envío SMTP real (`Email:Provider = Smtp`) |
-| `Migrations/` | Migraciones EF Core (dialecto SQL Server) |
+| `Migrations/` | Migraciones EF Core (dialecto SQL Server): `InitialCreate` y `AgregarClavesForaneas` (13 FK reales, `NO ACTION` salvo el detalle de carga) |
 | `Persistence/BeneficiosDbContext.cs` | DbContext EF, mapeo fluent de tablas |
 | `Persistence/Daos.cs` | Implementaciones `*Dao` + `EfUnitOfWork` |
 | `Crm/MockCrmEmpresasClient.cs` | Stub del CRM de Empresas (desarrollo) |
@@ -478,6 +478,7 @@ Detalle operativo: [DESPLIEGUE-Y-CARD.md](DESPLIEGUE-Y-CARD.md) y [../deploy/REA
 |----------|---------|
 | `tests/GestionBeneficios.Domain.Tests` | `PuntosCalculator`, reglas de meses 30 días |
 | `tests/GestionBeneficios.Application.Tests` | Lógica de aplicación |
+| `tests/GestionBeneficios.Infrastructure.Tests` | Integridad referencial del modelo EF (SQLite en memoria): FK declaradas, sin cascadas, sin columnas sombra |
 
 ```powershell
 dotnet test

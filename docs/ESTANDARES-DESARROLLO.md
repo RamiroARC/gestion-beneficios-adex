@@ -152,6 +152,7 @@ Documentos relacionados: [ARQUITECTURA.md](ARQUITECTURA.md) · [MODELO-DATOS.md]
 |----------|---------|
 | `tests/GestionBeneficios.Domain.Tests` | `PuntosCalculator`: ejemplo 1300×3=3900, fecha inválida, periodo preliminar sin puntos, mes de 30 días. |
 | `tests/GestionBeneficios.Application.Tests` | Reglas de puntos con `[Theory]`/`[InlineData]`. |
+| `tests/GestionBeneficios.Infrastructure.Tests` | Integridad referencial con SQLite en memoria: existen las FK, ninguna borra en cascada (salvo el detalle de carga), se rechazan huérfanos y no se puede borrar una empresa con historial. |
 
 - Framework: xUnit. Patrón de nombres `Escenario_Resultado`, en español.
 - Prioridad: pruebas unitarias sobre reglas de negocio puras.
@@ -178,13 +179,14 @@ Se dejan aquí para que el equipo decida si se incorporan.
 
 | # | Observación | Impacto | Sugerencia |
 |---|-------------|---------|------------|
+| 0 | ~~Relaciones sin clave foránea en la base (`PuntoLote`, `PuntoMovimiento`, `CorreoEnviado`) y columna sombra `EmpresaAsociadaEmpresaId`.~~ | **Resuelta** con la migración `AgregarClavesForaneas`: 13 FK reales, todas `NO ACTION` salvo `CargaMasivaDetalle`. Cubierta por `tests/GestionBeneficios.Infrastructure.Tests`. | — |
 | 1 | `CanjeAppService.CrearAsync` documenta "atómico (transacción)", pero no se encontró `BeginTransaction` explícito ni token de concurrencia. Hay varios `SaveChanges` en el flujo. | Riesgo de saldo inconsistente o doble consumo con canjes simultáneos. | Transacción explícita y un único `SaveChanges` por operación, o `RowVersion` en `PuntoLote`. |
 | 2 | El login sigue siendo el JWT de desarrollo (`POST /auth/dev-token`): acepta cualquier usuario y rol sin contraseña, también en PreProduction. | Seguridad: cualquiera con acceso a la URL puede entrar como Administrador. | Restringir por red o reemplazar por Login Centros Académico antes de exponerlo. |
 | 3 | El `ExceptionMiddleware` devuelve `ex.Message` también en 500. | Puede filtrar detalles internos. | Mensaje genérico en 500 y detalle solo en log. Usar `ProblemDetails`. |
 | 4 | No hay validación declarativa de requests (DataAnnotations/FluentValidation). Las validaciones están dentro de los servicios. | Reglas dispersas y poco uniformes. | Validadores por request. |
 | 5 | Todos los controllers están en un solo archivo (`ApiControllers.cs`), y los App Services en pocos archivos grandes. | Mantenibilidad. | Un archivo por controller y por servicio. |
 | 6 | Los App Services son clases concretas, sin interfaz. | Menor facilidad para simular en pruebas. | Interfaces si se amplían las pruebas. |
-| 7 | Cobertura de pruebas limitada al cálculo de puntos. No hay pruebas de canje, vencimiento, cargas masivas ni de frontend. | Riesgo de regresiones. | Pruebas de integración con SQLite en memoria para canje, vencimiento y cargas. |
+| 7 | Cobertura de pruebas limitada al cálculo de puntos y a la integridad referencial del modelo. No hay pruebas de canje, vencimiento, cargas masivas ni de frontend. | Riesgo de regresiones. | Pruebas de integración con SQLite en memoria para canje, vencimiento y cargas. |
 | 8 | No hay `.editorconfig` ni analizadores .NET a nivel de solución, ni `TreatWarningsAsErrors`. | Estilo C# no forzado. | Agregar `.editorconfig` raíz y `Directory.Build.props`. |
 | 9 | No se encontró pipeline CI/CD. El empaquetado y el despliegue son manuales con scripts. | Build y pruebas no automatizados. | Pipeline con `dotnet build/test` y `ng build/test`. |
 | 10 | `npm audit --omit=dev` reporta 2 avisos altos: `@angular/router` 22.0.0–22.2.0 (denegación de servicio solo en renderizado en servidor, que la aplicación **no usa**) y `zod` < 4.6.6 (consumo de memoria al validar colecciones enormes). El `npm audit` completo incluye más avisos, de herramientas de desarrollo. | Bajo en la práctica (SPA sin SSR), pero conviene actualizar. | Subir `@angular/router` y `zod` con `npm audit fix` en una rama aparte y probar la interfaz completa antes de desplegar. |

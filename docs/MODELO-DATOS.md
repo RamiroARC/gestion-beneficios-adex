@@ -21,12 +21,21 @@ Este documento describe las **14 tablas** del sistema, sus relaciones, índices,
 | Mapeo EF | `src/GestionBeneficios.Infrastructure/Persistence/BeneficiosDbContext.cs` |
 | Dev | SQLite (`gestion-beneficios.db`) |
 | PreProduction / Prod | SQL Server (`appsettings.PreProduction.json`) |
-| Migraciones | **SQL Server:** sí. Migraciones EF Core en `Infrastructure/Migrations/` (`InitialCreate`), aplicadas con `MigrateAsync()` al arrancar o con el script idempotente `database/preprod-schema.sql`. Agrega la tabla `__EFMigrationsHistory`. **SQLite (Development):** `EnsureCreatedAsync()`, sin migraciones |
+| Migraciones | **SQL Server:** sí. Migraciones EF Core en `Infrastructure/Migrations/` (`InitialCreate`, `AgregarClavesForaneas`), aplicadas con `MigrateAsync()` al arrancar o con el script idempotente `database/preprod-schema.sql`. Agrega la tabla `__EFMigrationsHistory`. **SQLite (Development):** `EnsureCreatedAsync()`, sin migraciones |
 | Seed inicial | Plantillas de correo, beneficios de ejemplo, sync CRM |
 
-### Nota sobre relaciones EF
+### Integridad referencial
 
-Algunas tablas usan **FKs escalares** (`EmpresaId`, `ContratacionId`, `CanjeId`, `LoteId`) sin navegación configurada en `OnModelCreating` — en particular `PuntoLote` y `PuntoMovimiento`. El diagrama ERD refleja **relaciones lógicas** del dominio; las FKs explícitas en EF aparecen marcadas en el diccionario.
+Desde la migración `20261207150107_AgregarClavesForaneas` **todas las relaciones del diagrama son claves
+foráneas reales** en la base de datos (13 en total).
+
+- **Borrado:** todas usan `NO ACTION`, salvo `CargaMasivaDetalle → CargaMasiva` (`CASCADE`, el detalle no
+  existe sin su carga). No se puede eliminar una empresa, alumno, beneficio, lote, canje o plantilla que
+  tenga registros asociados: el historial de puntos, canjes y correos queda protegido.
+- **Antes de aplicar la migración** en una base con datos, ejecutar `database/verificar-huerfanos.sql`
+  (ver `database/README.md`).
+- Se eliminó la columna `PuntoMovimiento.EmpresaAsociadaEmpresaId`, que EF había creado por un mapeo
+  incompleto y nunca se usaba.
 
 ---
 
@@ -188,7 +197,7 @@ Empresas asociadas a ADEX, sincronizadas desde CRM de Empresas (API ADEX).
 | `Activo` | bool | Sí | `true` | — |
 | `UltimaSyncUtc` | datetime | Sí | `UtcNow` | — |
 
-**Relaciones:** 1:N → `Contratacion`, `PuntoMovimiento` (lógica), `Canje` (FK EF).
+**Relaciones:** 1:N → `Contratacion`, `PuntoLote`, `PuntoMovimiento`, `Canje` (FK, NO ACTION).
 
 ---
 
@@ -215,7 +224,7 @@ Alumnos contratados por empresas asociadas. Alta manual / carga masiva o sync CR
 | `UltimaSyncUtc` | datetime | No | null | Última sync CRM |
 | `CreadoUtc` | datetime | Sí | `UtcNow` | — |
 
-**Relaciones:** 1:N → `Contratacion` (FK EF). Detalle CRM: [CRM-ALUMNOS.md](CRM-ALUMNOS.md).
+**Relaciones:** 1:N → `Contratacion` (FK, NO ACTION). Detalle CRM: [CRM-ALUMNOS.md](CRM-ALUMNOS.md).
 
 ---
 
@@ -230,7 +239,7 @@ Sectorista ADEX opcionalmente asignado a una contratación.
 | `Correo` | string | No | null | — |
 | `Activo` | bool | Sí | `true` | — |
 
-**Relaciones:** 0:N ← `Contratacion.SectoristaId` (FK EF, nullable).
+**Relaciones:** 0:N ← `Contratacion.SectoristaId` (FK, nullable, NO ACTION).
 
 ---
 
@@ -258,7 +267,7 @@ Vínculo empresa–alumno con periodo, sueldo y puntos generados.
 
 **Índices:** `(EmpresaId, FechaInicio)`, `(AlumnoId, FechaInicio)`, `Estado`, `FechaFin`.
 
-**Relaciones:** N:1 → `EmpresaAsociada`, `Alumno`, `Sectorista?`; 1:N → `PuntoLote`, `PuntoMovimiento` (lógica).
+**Relaciones:** N:1 → `EmpresaAsociada`, `Alumno`, `Sectorista?`; 1:N → `PuntoLote`, `PuntoMovimiento` (FK, NO ACTION).
 
 ---
 
@@ -269,14 +278,14 @@ Saldo de puntos por contratación, con vencimiento. Se consume en canjes (FIFO p
 | Columna | Tipo | NN | Default | Restricciones |
 |---------|------|----|---------|---------------|
 | `LoteId` | int | Sí | auto | **PK** |
-| `EmpresaId` | int | Sí | — | **FK lógica** → `EmpresaAsociada` |
-| `ContratacionId` | int | Sí | — | **FK lógica** → `Contratacion` |
+| `EmpresaId` | int | Sí | — | **FK** → `EmpresaAsociada` |
+| `ContratacionId` | int | Sí | — | **FK** → `Contratacion` |
 | `PuntosOriginales` | decimal(18,2) | Sí | — | — |
 | `PuntosDisponibles` | decimal(18,2) | Sí | — | Saldo restante |
 | `FechaVencimiento` | date | Sí | — | Índice `(EmpresaId, FechaVencimiento)` |
 | `CreadoUtc` | datetime | Sí | `UtcNow` | — |
 
-**Nota:** EF no declara `HasOne`/`WithMany` para esta entidad; las FKs son escalares.
+**Índices:** `(EmpresaId, FechaVencimiento)`, `ContratacionId`.
 
 ---
 
@@ -287,10 +296,10 @@ Ledger inmutable de movimientos de puntos (acumulación, canje, vencimiento, aju
 | Columna | Tipo | NN | Default | Restricciones |
 |---------|------|----|---------|---------------|
 | `MovimientoId` | long | Sí | auto | **PK** |
-| `EmpresaId` | int | Sí | — | **FK lógica** → `EmpresaAsociada` |
-| `ContratacionId` | int | No | null | **FK lógica** → `Contratacion` |
-| `CanjeId` | int | No | null | **FK lógica** → `Canje` |
-| `LoteId` | int | No | null | **FK lógica** → `PuntoLote` |
+| `EmpresaId` | int | Sí | — | **FK** → `EmpresaAsociada` |
+| `ContratacionId` | int | No | null | **FK** → `Contratacion` |
+| `CanjeId` | int | No | null | **FK** → `Canje` |
+| `LoteId` | int | No | null | **FK** → `PuntoLote` |
 | `Tipo` | int (enum) | Sí | — | Ver §4 |
 | `Puntos` | decimal(18,2) | Sí | — | — |
 | `FechaMovimientoUtc` | datetime | Sí | `UtcNow` | — |
@@ -321,7 +330,7 @@ Catálogo de beneficios canjeables por puntos.
 | `CostoPuntos` | decimal(18,2) | Sí | — | — |
 | `Activo` | bool | Sí | `true` | — |
 
-**Relaciones:** 1:N → `Canje` (FK EF).
+**Relaciones:** 1:N → `Canje` (FK, NO ACTION).
 
 ---
 
@@ -341,7 +350,7 @@ Registro de canje de beneficio por una empresa; descuenta puntos de lotes dispon
 | `IdempotencyKey` | string(120) | Sí | `""` | **UK** |
 | `SolicitadoPor` | string | No | null | Usuario JWT |
 
-**Relaciones:** N:1 → `EmpresaAsociada`, `Beneficio`; 1:N → `PuntoMovimiento` (lógica).
+**Relaciones:** N:1 → `EmpresaAsociada`, `Beneficio`; 1:N → `PuntoMovimiento` (FK, NO ACTION).
 
 ---
 
@@ -367,7 +376,7 @@ Cola/historial de correos encolados para envío.
 | Columna | Tipo | NN | Default | Restricciones |
 |---------|------|----|---------|---------------|
 | `CorreoId` | long | Sí | auto | **PK** |
-| `PlantillaId` | int | No | null | **FK lógica** → `PlantillaCorreo` |
+| `PlantillaId` | int | No | null | **FK** → `PlantillaCorreo` |
 | `Destinatario` | string | Sí | `""` | — |
 | `Asunto` | string | Sí | `""` | — |
 | `CuerpoHtml` | string | Sí | `""` | — |
@@ -396,7 +405,7 @@ Cabecera de importación Excel de contrataciones.
 | `CreadoUtc` | datetime | Sí | `UtcNow` | — |
 | `CompletadoUtc` | datetime | No | null | — |
 
-**Relaciones:** 1:N → `CargaMasivaDetalle` (FK EF).
+**Relaciones:** 1:N → `CargaMasivaDetalle` (FK, **CASCADE**: única cascada del modelo).
 
 ---
 
