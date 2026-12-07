@@ -76,9 +76,10 @@ public class BeneficiosDbContext(DbContextOptions<BeneficiosDbContext> options) 
             e.HasIndex(x => x.FechaFin);
             e.Property(x => x.Sueldo).HasPrecision(18, 2);
             e.Property(x => x.PuntosGenerados).HasPrecision(18, 2);
-            e.HasOne(x => x.Empresa).WithMany(x => x.Contrataciones).HasForeignKey(x => x.EmpresaId);
-            e.HasOne(x => x.Alumno).WithMany(x => x.Contrataciones).HasForeignKey(x => x.AlumnoId);
-            e.HasOne(x => x.Sectorista).WithMany().HasForeignKey(x => x.SectoristaId);
+            // Integridad referencial: el historial de negocio nunca se borra en cascada (NO ACTION).
+            e.HasOne(x => x.Empresa).WithMany(x => x.Contrataciones).HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Alumno).WithMany(x => x.Contrataciones).HasForeignKey(x => x.AlumnoId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Sectorista).WithMany().HasForeignKey(x => x.SectoristaId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<PuntoLote>(e =>
@@ -88,6 +89,8 @@ public class BeneficiosDbContext(DbContextOptions<BeneficiosDbContext> options) 
             e.HasIndex(x => new { x.EmpresaId, x.FechaVencimiento });
             e.Property(x => x.PuntosOriginales).HasPrecision(18, 2);
             e.Property(x => x.PuntosDisponibles).HasPrecision(18, 2);
+            e.HasOne<EmpresaAsociada>().WithMany().HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Contratacion>().WithMany().HasForeignKey(x => x.ContratacionId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<PuntoMovimiento>(e =>
@@ -98,6 +101,11 @@ public class BeneficiosDbContext(DbContextOptions<BeneficiosDbContext> options) 
             e.HasIndex(x => new { x.EmpresaId, x.Estado, x.FechaVencimiento });
             e.Property(x => x.Puntos).HasPrecision(18, 2);
             e.Property(x => x.IdempotencyKey).HasMaxLength(120);
+            // Asocia EmpresaAsociada.Movimientos a EmpresaId (antes EF creaba la columna sombra EmpresaAsociadaEmpresaId).
+            e.HasOne<EmpresaAsociada>().WithMany(x => x.Movimientos).HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Contratacion>().WithMany(x => x.Movimientos).HasForeignKey(x => x.ContratacionId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<Canje>().WithMany().HasForeignKey(x => x.CanjeId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne<PuntoLote>().WithMany().HasForeignKey(x => x.LoteId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<Beneficio>(e =>
@@ -115,8 +123,8 @@ public class BeneficiosDbContext(DbContextOptions<BeneficiosDbContext> options) 
             e.HasIndex(x => x.IdempotencyKey).IsUnique();
             e.Property(x => x.PuntosUsados).HasPrecision(18, 2);
             e.Property(x => x.IdempotencyKey).HasMaxLength(120);
-            e.HasOne(x => x.Beneficio).WithMany().HasForeignKey(x => x.BeneficioId);
-            e.HasOne(x => x.Empresa).WithMany(x => x.Canjes).HasForeignKey(x => x.EmpresaId);
+            e.HasOne(x => x.Beneficio).WithMany().HasForeignKey(x => x.BeneficioId).OnDelete(DeleteBehavior.NoAction);
+            e.HasOne(x => x.Empresa).WithMany(x => x.Canjes).HasForeignKey(x => x.EmpresaId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<PlantillaCorreo>(e =>
@@ -132,13 +140,15 @@ public class BeneficiosDbContext(DbContextOptions<BeneficiosDbContext> options) 
             e.ToTable("CorreoEnviado");
             e.HasKey(x => x.CorreoId);
             e.HasIndex(x => x.Estado);
+            e.HasOne<PlantillaCorreo>().WithMany().HasForeignKey(x => x.PlantillaId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<CargaMasiva>(e =>
         {
             e.ToTable("CargaMasiva");
             e.HasKey(x => x.CargaId);
-            e.HasMany(x => x.Detalles).WithOne().HasForeignKey(x => x.CargaId);
+            // Única cascada del modelo: el detalle de una carga no existe sin su cabecera.
+            e.HasMany(x => x.Detalles).WithOne().HasForeignKey(x => x.CargaId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<CargaMasivaDetalle>(e =>

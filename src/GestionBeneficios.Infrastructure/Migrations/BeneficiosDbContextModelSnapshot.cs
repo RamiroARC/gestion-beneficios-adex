@@ -427,6 +427,8 @@ namespace GestionBeneficios.Infrastructure.Migrations
 
                     b.HasIndex("Estado");
 
+                    b.HasIndex("PlantillaId");
+
                     b.ToTable("CorreoEnviado", (string)null);
                 });
 
@@ -579,6 +581,8 @@ namespace GestionBeneficios.Infrastructure.Migrations
 
                     b.HasKey("LoteId");
 
+                    b.HasIndex("ContratacionId");
+
                     b.HasIndex("EmpresaId", "FechaVencimiento");
 
                     b.ToTable("PuntoLote", (string)null);
@@ -596,9 +600,6 @@ namespace GestionBeneficios.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.Property<int?>("ContratacionId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("EmpresaAsociadaEmpresaId")
                         .HasColumnType("int");
 
                     b.Property<int>("EmpresaId")
@@ -633,12 +634,14 @@ namespace GestionBeneficios.Infrastructure.Migrations
 
                     b.HasKey("MovimientoId");
 
-                    b.HasIndex("ContratacionId");
+                    b.HasIndex("CanjeId");
 
-                    b.HasIndex("EmpresaAsociadaEmpresaId");
+                    b.HasIndex("ContratacionId");
 
                     b.HasIndex("IdempotencyKey")
                         .IsUnique();
+
+                    b.HasIndex("LoteId");
 
                     b.HasIndex("EmpresaId", "Estado", "FechaVencimiento");
 
@@ -673,13 +676,13 @@ namespace GestionBeneficios.Infrastructure.Migrations
                     b.HasOne("GestionBeneficios.Domain.Entities.Beneficio", "Beneficio")
                         .WithMany()
                         .HasForeignKey("BeneficioId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("GestionBeneficios.Domain.Entities.EmpresaAsociada", "Empresa")
                         .WithMany("Canjes")
                         .HasForeignKey("EmpresaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.Navigation("Beneficio");
@@ -701,18 +704,19 @@ namespace GestionBeneficios.Infrastructure.Migrations
                     b.HasOne("GestionBeneficios.Domain.Entities.Alumno", "Alumno")
                         .WithMany("Contrataciones")
                         .HasForeignKey("AlumnoId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("GestionBeneficios.Domain.Entities.EmpresaAsociada", "Empresa")
                         .WithMany("Contrataciones")
                         .HasForeignKey("EmpresaId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
 
                     b.HasOne("GestionBeneficios.Domain.Entities.Sectorista", "Sectorista")
                         .WithMany()
-                        .HasForeignKey("SectoristaId");
+                        .HasForeignKey("SectoristaId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Alumno");
 
@@ -721,15 +725,51 @@ namespace GestionBeneficios.Infrastructure.Migrations
                     b.Navigation("Sectorista");
                 });
 
-            modelBuilder.Entity("GestionBeneficios.Domain.Entities.PuntoMovimiento", b =>
+            modelBuilder.Entity("GestionBeneficios.Domain.Entities.CorreoEnviado", b =>
+                {
+                    b.HasOne("GestionBeneficios.Domain.Entities.PlantillaCorreo", null)
+                        .WithMany()
+                        .HasForeignKey("PlantillaId")
+                        .OnDelete(DeleteBehavior.NoAction);
+                });
+
+            modelBuilder.Entity("GestionBeneficios.Domain.Entities.PuntoLote", b =>
                 {
                     b.HasOne("GestionBeneficios.Domain.Entities.Contratacion", null)
+                        .WithMany()
+                        .HasForeignKey("ContratacionId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GestionBeneficios.Domain.Entities.EmpresaAsociada", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GestionBeneficios.Domain.Entities.PuntoMovimiento", b =>
+                {
+                    b.HasOne("GestionBeneficios.Domain.Entities.Canje", null)
+                        .WithMany()
+                        .HasForeignKey("CanjeId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GestionBeneficios.Domain.Entities.Contratacion", null)
                         .WithMany("Movimientos")
-                        .HasForeignKey("ContratacionId");
+                        .HasForeignKey("ContratacionId")
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("GestionBeneficios.Domain.Entities.EmpresaAsociada", null)
                         .WithMany("Movimientos")
-                        .HasForeignKey("EmpresaAsociadaEmpresaId");
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GestionBeneficios.Domain.Entities.PuntoLote", null)
+                        .WithMany()
+                        .HasForeignKey("LoteId")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("GestionBeneficios.Domain.Entities.Alumno", b =>
